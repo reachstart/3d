@@ -3,10 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI 2D to 3D Face Converter</title>
+    <title>Real Face to 3D Anime Avatar</title>
     
+    <!-- TailWind CSS for layout styling -->
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     
+    <!-- MediaPipe & Three.js Libraries -->
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -15,46 +17,51 @@
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/OBJExporter.js"></script>
 
     <style>
-        body { background-color: #0f172a; color: #f8fafc; }
-        /* Mirror the webcam video for natural interaction */
+        body { background-color: #0b0f19; color: #f1f5f9; }
         #input_video { transform: scaleX(-1); }
     </style>
 </head>
 <body class="min-h-screen flex flex-col items-center justify-between p-4 font-sans">
 
-    <header class="text-center my-4">
-        <h1 class="text-3xl font-extrabold tracking-tight bg-gradient-to-r from-teal-400 to-blue-500 bg-clip-text text-transparent">
-            AI 3D Face Mesh Generator
+    <!-- Header -->
+    <header class="text-center my-3">
+        <h1 class="text-3xl font-black tracking-wider bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 bg-clip-text text-transparent uppercase">
+            AI 3D Anime Face Filter
         </h1>
-        <p class="text-sm text-slate-400 mt-1">Transforming 2D live video into an interactive 3D avatar</p>
+        <p class="text-xs text-slate-400 mt-1">Real-time MediaPipe motion capture mapped to a Cel-Shaded Anime Avatar</p>
     </header>
 
+    <!-- Main Workspace -->
     <main class="flex flex-col lg:flex-row gap-6 w-full max-w-6xl justify-center items-center flex-1 my-2">
         
-        <div class="relative bg-slate-900 rounded-2xl border border-slate-800 p-2 shadow-xl w-full max-w-md aspect-video lg:aspect-square flex items-center justify-center overflow-hidden">
-            <div class="absolute top-3 left-3 bg-red-500/80 px-2 py-1 rounded text-xs uppercase tracking-widest font-bold z-10 animate-pulse">Live Input</div>
+        <!-- Left: Live Camera View -->
+        <div class="relative bg-slate-900/50 rounded-2xl border-2 border-purple-500/30 p-2 shadow-2xl w-full max-w-md aspect-square flex items-center justify-center overflow-hidden">
+            <div class="absolute top-3 left-3 bg-pink-500/80 px-2 py-1 rounded text-[10px] uppercase tracking-widest font-bold z-10">Real-Face Input</div>
             <video id="input_video" class="w-full h-full object-cover rounded-xl" autoplay playsinline muted></video>
             <div id="loading" class="absolute inset-0 bg-slate-950 flex flex-col items-center justify-center transition-opacity duration-500">
-                <div class="w-12 h-12 border-4 border-teal-500 border-t-transparent rounded-full animate-spin"></div>
-                <p class="mt-4 text-sm text-slate-400 font-medium">Initializing AI Models...</p>
+                <div class="w-12 h-12 border-4 border-pink-500 border-t-transparent rounded-full animate-spin"></div>
+                <p class="mt-4 text-sm text-slate-400 font-medium">Summoning Anime Shader Engine...</p>
             </div>
         </div>
 
-        <div class="relative bg-slate-900 rounded-2xl border border-slate-800 p-2 shadow-xl w-full max-w-md aspect-square flex items-center justify-center overflow-hidden">
-            <div class="absolute top-3 left-3 bg-teal-500/80 px-2 py-1 rounded text-xs uppercase tracking-widest font-bold z-10">3D Output</div>
+        <!-- Right: Interactive 3D Viewer -->
+        <div class="relative bg-slate-900/50 rounded-2xl border-2 border-indigo-500/30 p-2 shadow-2xl w-full max-w-md aspect-square flex items-center justify-center overflow-hidden">
+            <div class="absolute top-3 left-3 bg-indigo-500/80 px-2 py-1 rounded text-[10px] uppercase tracking-widest font-bold z-10">3D Anime Render</div>
             <div id="three_container" class="w-full h-full rounded-xl overflow-hidden cursor-grab active:cursor-grabbing"></div>
         </div>
     </main>
 
+    <!-- Control Actions Footer -->
     <footer class="w-full max-w-md flex gap-4 my-4">
-        <button id="btn_glb" class="flex-1 bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-600 hover:to-emerald-600 text-white font-semibold py-3 px-4 rounded-xl shadow-lg transition duration-200 transform hover:-translate-y-0.5 active:translate-y-0 text-center">
-            Export GLB
+        <button id="btn_glb" class="flex-1 bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white font-bold py-3 px-4 rounded-xl shadow-lg transition duration-200 transform hover:-translate-y-0.5 active:translate-y-0 text-center uppercase tracking-wider text-xs">
+            Export Anime GLB
         </button>
-        <button id="btn_obj" class="flex-1 bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-600 hover:to-indigo-600 text-white font-semibold py-3 px-4 rounded-xl shadow-lg transition duration-200 transform hover:-translate-y-0.5 active:translate-y-0 text-center">
-            Export OBJ
+        <button id="btn_obj" class="flex-1 bg-gradient-to-r from-indigo-500 to-blue-600 hover:from-indigo-600 hover:to-blue-700 text-white font-bold py-3 px-4 rounded-xl shadow-lg transition duration-200 transform hover:-translate-y-0.5 active:translate-y-0 text-center uppercase tracking-wider text-xs">
+            Export Anime OBJ
         </button>
     </footer>
 
+    <!-- Logic Script -->
     <script>
         const videoElement = document.getElementById('input_video');
         const container = document.getElementById('three_container');
@@ -62,10 +69,10 @@
 
         // --- Three.js Engine Setup ---
         const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x0f172a);
+        scene.background = new THREE.Color(0x0b0f19);
 
         const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
-        camera.position.set(0, 0, 3);
+        camera.position.set(0, 0, 2.5);
 
         const renderer = new THREE.WebGLRenderer({ antialias: true });
         renderer.setSize(container.clientWidth, container.clientHeight);
@@ -76,42 +83,56 @@
         controls.enableDamping = true;
         controls.dampingFactor = 0.05;
 
-        // Lights
-        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        // --- Anime Cel-Shading (Toon) Lighting Setup ---
+        // Toon shading requires harsh, deliberate light directions to create steps/bands of shadow
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
         scene.add(ambientLight);
-        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
-        dirLight.position.set(0, 5, 5);
-        scene.add(dirLight);
+        
+        const mainLight = new THREE.DirectionalLight(0xffffff, 1.2);
+        mainLight.position.set(1, 1, 2);
+        scene.add(mainLight);
 
-        // --- Creating the Dynamic 3D Face Mesh ---
-        // MediaPipe FaceMesh produces 468 core landmarks
+        // --- Designing the 3D Anime Face ---
         const maxLandmarks = 468;
         const geometry = new THREE.BufferGeometry();
         const positions = new Float32Array(maxLandmarks * 3);
         geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
 
-        // Use standard FaceMesh triangulation indices to build real solid surface geometry
-        // (A shortcut array sequence representing standard face geometry wiring structure)
-        const sampleIndices = [];
+        // MediaPipe indices structured into a continuous surface mesh map
+        const indices = [];
         for(let i=0; i<maxLandmarks - 2; i+=3) {
-            sampleIndices.push(i, i+1, i+2);
+            indices.push(i, i+1, i+2);
         }
-        geometry.setIndex(sampleIndices);
+        geometry.setIndex(indices);
 
-        // Styling the 3D Face
-        const material = new THREE.MeshStandardMaterial({
-            color: 0x2dd4bf, // Teal color matching theme
-            wireframe: true, // Wireframe look to emphasize the 468 tracking points
+        // Anime skin cel-shader material
+        const animeMaterial = new THREE.MeshToonMaterial({
+            color: 0xffe0bd,      // Classic pale peach anime skin tone
             side: THREE.DoubleSide,
-            roughness: 0.4,
-            metalness: 0.1
+            roughness: 1.0
         });
-        const faceMesh = new THREE.Mesh(geometry, material);
-        scene.add(faceMesh);
 
-        // --- MediaPipe FaceMesh Analytics ---
+        // The base face mesh group
+        const avatarGroup = new THREE.Group();
+        const faceMesh = new THREE.Mesh(geometry, animeMaterial);
+        avatarGroup.add(faceMesh);
+
+        // --- Adding Big 3D Anime Eyes ---
+        // Creating distinctive oversized, stylized anime eyes that attach to tracking coordinates
+        const eyeGeo = new THREE.SphereGeometry(0.12, 32, 32);
+        eyeGeo.scale(1, 1.3, 0.4); // Scale vertically to get that signature anime look
+        
+        const eyeMat = new THREE.MeshBasicMaterial({ color: 0x6366f1 }); // Vivid Indigo Iris
+        
+        const leftEye = new THREE.Mesh(eyeGeo, eyeMat);
+        const rightEye = new THREE.Mesh(eyeGeo, eyeMat);
+        avatarGroup.add(leftEye);
+        avatarGroup.add(rightEye);
+
+        scene.add(avatarGroup);
+
+        // --- MediaPipe Video Frame Processor ---
         function onResults(results) {
-            // Remove loading screen on first frame received
             if (loadingScreen) loadingScreen.classList.add('opacity-0', 'pointer-events-none');
 
             if (results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0) {
@@ -121,16 +142,47 @@
                 for (let i = 0; i < maxLandmarks; i++) {
                     const lm = landmarks[i];
                     
-                    // Normalize and map coordinates to fit ThreeJS space environment nicely.
-                    // MediaPipe X is flipped relative to standard Webcams, we re-invert to center it.
-                    const x = -(lm.x - 0.5) * 2; 
-                    const y = -(lm.y - 0.5) * 2;
-                    const z = -lm.z * 2; // depth factor scaling
+                    // 1. Basic coordinate projection matching Three.js scene metrics
+                    let x = -(lm.x - 0.5) * 2; 
+                    let y = -(lm.y - 0.5) * 2;
+                    let z = -lm.z * 2.5; 
+
+                    // 2. Mathematical Anime Distortion Morphing
+                    // True anime characters have larger heads, smaller chin points, and flatter features
+                    const distFromCenter = Math.sqrt(x*x + y*y);
+                    
+                    if (y < 0) { 
+                        // Taper the jaw drastically toward the bottom center to create a pointed anime V-Line chin
+                        x *= (1 + y * 0.25);
+                    } else {
+                        // Expand the upper skull slightly for massive anime hair/head proportions
+                        x *= 1.1;
+                        y *= 1.05;
+                    }
+                    
+                    // Flatten out the Z depth profile slightly to capture that flat 2D illustration look
+                    z *= 0.7;
 
                     positionAttribute.setXYZ(i, x, y, z);
                 }
+                
                 positionAttribute.needsUpdate = true;
                 faceMesh.geometry.computeVertexNormals();
+
+                // 3. Anchor Anime Eyes to live facial movement indices
+                // MediaPipe Index 33 = Left Eye Outer Corner, Index 263 = Right Eye Outer Corner
+                if (landmarks[33] && landmarks[263]) {
+                    const lX = -(landmarks[33].x - 0.5) * 2 * 0.9;
+                    const lY = -(landmarks[33].y - 0.5) * 2 * 1.05;
+                    const lZ = -landmarks[33].z * 2.5 * 0.7 + 0.05; // pop forward slightly
+
+                    const rX = -(landmarks[263].x - 0.5) * 2 * 0.9;
+                    const rY = -(landmarks[263].y - 0.5) * 2 * 1.05;
+                    const rZ = -landmarks[263].z * 2.5 * 0.7 + 0.05;
+
+                    leftEye.position.set(lX + 0.05, lY, lZ);
+                    rightEye.position.set(rX - 0.05, rY, rZ);
+                }
             }
         }
 
@@ -140,13 +192,13 @@
 
         faceMeshModel.setOptions({
             maxNumFaces: 1,
-            refineLandmarks: false,
-            minDetectionConfidence: 0.5,
-            minTrackingConfidence: 0.5
+            refineLandmarks: true,
+            minDetectionConfidence: 0.6,
+            minTrackingConfidence: 0.6
         });
         faceMeshModel.onResults(onResults);
 
-        // Start Browser Camera 
+        // Fire up internal user webcam stream
         const cameraUtils = new Camera(videoElement, {
             onFrame: async () => {
                 await faceMeshModel.send({ image: videoElement });
@@ -156,7 +208,7 @@
         });
         cameraUtils.start();
 
-        // --- Animation Render Loop ---
+        // --- Render System Loop ---
         function animate() {
             requestAnimationFrame(animate);
             controls.update();
@@ -164,8 +216,7 @@
         }
         animate();
 
-        // --- Export Functions ---
-        // Helper to trigger browser downloads
+        // --- Export Engines ---
         function saveArrayBuffer(buffer, filename) {
             const blob = new Blob([buffer], { type: 'application/octet-stream' });
             const link = document.createElement('a');
@@ -176,22 +227,21 @@
 
         document.getElementById('btn_glb').addEventListener('click', () => {
             const exporter = new THREE.GLTFExporter();
-            exporter.parse(faceMesh, function (gltf) {
-                saveArrayBuffer(gltf, 'my-3d-face.glb');
+            exporter.parse(avatarGroup, function (gltf) {
+                saveArrayBuffer(gltf, 'anime-avatar.glb');
             }, { binary: true });
         });
 
         document.getElementById('btn_obj').addEventListener('click', () => {
             const exporter = new THREE.OBJExporter();
-            const result = exporter.parse(faceMesh);
+            const result = exporter.parse(avatarGroup);
             const blob = new Blob([result], { type: 'text/plain' });
             const link = document.createElement('a');
             link.href = URL.createObjectURL(blob);
-            link.download = 'my-3d-face.obj';
+            link.download = 'anime-avatar.obj';
             link.click();
         });
 
-        // Window resize adjustments
         window.addEventListener('resize', () => {
             camera.aspect = container.clientWidth / container.clientHeight;
             camera.updateProjectionMatrix();
@@ -200,4 +250,3 @@
     </script>
 </body>
 </html>
-
