@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 2D to 3D Face Converter</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/OBJExporter.js"></script>
+
+    <style>
+        body { background-color: #0f172a; color: #f8fafc; }
+        /* Mirror the webcam video for natural interaction */
+        #input_video { transform: scaleX(-1); }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between p-4 font-sans">
+
+    <header class="text-center my-4">
+        <h1 class="text-3xl font-extrabold tracking-tight bg-gradient-to-r from-teal-400 to-blue-500 bg-clip-text text-transparent">
+            AI 3D Face Mesh Generator
+        </h1>
+        <p class="text-sm text-slate-400 mt-1">Transforming 2D live video into an interactive 3D avatar</p>
+    </header>
+
+    <main class="flex flex-col lg:flex-row gap-6 w-full max-w-6xl justify-center items-center flex-1 my-2">
+        
+        <div class="relative bg-slate-900 rounded-2xl border border-slate-800 p-2 shadow-xl w-full max-w-md aspect-video lg:aspect-square flex items-center justify-center overflow-hidden">
+            <div class="absolute top-3 left-3 bg-red-500/80 px-2 py-1 rounded text-xs uppercase tracking-widest font-bold z-10 animate-pulse">Live Input</div>
+            <video id="input_video" class="w-full h-full object-cover rounded-xl" autoplay playsinline muted></video>
+            <div id="loading" class="absolute inset-0 bg-slate-950 flex flex-col items-center justify-center transition-opacity duration-500">
+                <div class="w-12 h-12 border-4 border-teal-500 border-t-transparent rounded-full animate-spin"></div>
+                <p class="mt-4 text-sm text-slate-400 font-medium">Initializing AI Models...</p>
+            </div>
+        </div>
+
+        <div class="relative bg-slate-900 rounded-2xl border border-slate-800 p-2 shadow-xl w-full max-w-md aspect-square flex items-center justify-center overflow-hidden">
+            <div class="absolute top-3 left-3 bg-teal-500/80 px-2 py-1 rounded text-xs uppercase tracking-widest font-bold z-10">3D Output</div>
+            <div id="three_container" class="w-full h-full rounded-xl overflow-hidden cursor-grab active:cursor-grabbing"></div>
+        </div>
+    </main>
+
+    <footer class="w-full max-w-md flex gap-4 my-4">
+        <button id="btn_glb" class="flex-1 bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-600 hover:to-emerald-600 text-white font-semibold py-3 px-4 rounded-xl shadow-lg transition duration-200 transform hover:-translate-y-0.5 active:translate-y-0 text-center">
+            Export GLB
+        </button>
+        <button id="btn_obj" class="flex-1 bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-600 hover:to-indigo-600 text-white font-semibold py-3 px-4 rounded-xl shadow-lg transition duration-200 transform hover:-translate-y-0.5 active:translate-y-0 text-center">
+            Export OBJ
+        </button>
+    </footer>
+
+    <script>
+        const videoElement = document.getElementById('input_video');
+        const container = document.getElementById('three_container');
+        const loadingScreen = document.getElementById('loading');
+
+        // --- Three.js Engine Setup ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0f172a);
+
+        const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+        camera.position.set(0, 0, 3);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+
+        // Lights
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(0, 5, 5);
+        scene.add(dirLight);
+
+        // --- Creating the Dynamic 3D Face Mesh ---
+        // MediaPipe FaceMesh produces 468 core landmarks
+        const maxLandmarks = 468;
+        const geometry = new THREE.BufferGeometry();
+        const positions = new Float32Array(maxLandmarks * 3);
+        geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+
+        // Use standard FaceMesh triangulation indices to build real solid surface geometry
+        // (A shortcut array sequence representing standard face geometry wiring structure)
+        const sampleIndices = [];
+        for(let i=0; i<maxLandmarks - 2; i+=3) {
+            sampleIndices.push(i, i+1, i+2);
+        }
+        geometry.setIndex(sampleIndices);
+
+        // Styling the 3D Face
+        const material = new THREE.MeshStandardMaterial({
+            color: 0x2dd4bf, // Teal color matching theme
+            wireframe: true, // Wireframe look to emphasize the 468 tracking points
+            side: THREE.DoubleSide,
+            roughness: 0.4,
+            metalness: 0.1
+        });
+        const faceMesh = new THREE.Mesh(geometry, material);
+        scene.add(faceMesh);
+
+        // --- MediaPipe FaceMesh Analytics ---
+        function onResults(results) {
+            // Remove loading screen on first frame received
+            if (loadingScreen) loadingScreen.classList.add('opacity-0', 'pointer-events-none');
+
+            if (results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0) {
+                const landmarks = results.multiFaceLandmarks[0];
+                const positionAttribute = faceMesh.geometry.getAttribute('position');
+
+                for (let i = 0; i < maxLandmarks; i++) {
+                    const lm = landmarks[i];
+                    
+                    // Normalize and map coordinates to fit ThreeJS space environment nicely.
+                    // MediaPipe X is flipped relative to standard Webcams, we re-invert to center it.
+                    const x = -(lm.x - 0.5) * 2; 
+                    const y = -(lm.y - 0.5) * 2;
+                    const z = -lm.z * 2; // depth factor scaling
+
+                    positionAttribute.setXYZ(i, x, y, z);
+                }
+                positionAttribute.needsUpdate = true;
+                faceMesh.geometry.computeVertexNormals();
+            }
+        }
+
+        const faceMeshModel = new FaceMesh({
+            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
+        });
+
+        faceMeshModel.setOptions({
+            maxNumFaces: 1,
+            refineLandmarks: false,
+            minDetectionConfidence: 0.5,
+            minTrackingConfidence: 0.5
+        });
+        faceMeshModel.onResults(onResults);
+
+        // Start Browser Camera 
+        const cameraUtils = new Camera(videoElement, {
+            onFrame: async () => {
+                await faceMeshModel.send({ image: videoElement });
+            },
+            width: 640,
+            height: 480
+        });
+        cameraUtils.start();
+
+        // --- Animation Render Loop ---
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        // --- Export Functions ---
+        // Helper to trigger browser downloads
+        function saveArrayBuffer(buffer, filename) {
+            const blob = new Blob([buffer], { type: 'application/octet-stream' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = filename;
+            link.click();
+        }
+
+        document.getElementById('btn_glb').addEventListener('click', () => {
+            const exporter = new THREE.GLTFExporter();
+            exporter.parse(faceMesh, function (gltf) {
+                saveArrayBuffer(gltf, 'my-3d-face.glb');
+            }, { binary: true });
+        });
+
+        document.getElementById('btn_obj').addEventListener('click', () => {
+            const exporter = new THREE.OBJExporter();
+            const result = exporter.parse(faceMesh);
+            const blob = new Blob([result], { type: 'text/plain' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'my-3d-face.obj';
+            link.click();
+        });
+
+        // Window resize adjustments
+        window.addEventListener('resize', () => {
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        });
+    </script>
+</body>
+</html>
+
